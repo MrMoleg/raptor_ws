@@ -5,10 +5,10 @@ services:
       dockerfile: ./.devcontainer/Dockerfile
       args:
         SSH_PORT: 2122
-    image: wisniax/ros-core:nightly
+    image: sampler-ros-core
     stdin_open: true
-    container_name: ros-core
-    hostname: ros-core
+    container_name: sampler-ros-core
+    hostname: sampler-ros-core
     tty: true
     pid: "host"
     ipc: "host"

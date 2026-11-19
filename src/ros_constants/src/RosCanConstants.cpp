@@ -9,13 +9,16 @@ const std::string RosCanConstants::RosTopics::can_stm_errors = "/CAN/RX/stm_erro
 const std::string RosCanConstants::RosTopics::can_stm_init = "/CAN/TX/stm_init";
 const std::string RosCanConstants::RosTopics::can_vesc_status = "/CAN/RX/vesc_status";
 const std::string RosCanConstants::RosTopics::can_manipulator_ctl = "/CAN/TX/manipulator_ctl";
-const std::string RosCanConstants::RosTopics::can_sampler_status = "/CAN/RX/sampler_status";
+const std::string RosCanConstants::RosTopics::mqtt_sampler_control = "/MQTT/SamplerControl";
+const std::string RosCanConstants::RosTopics::mqtt_sampler_feedback = "/MQTT/SamplerStatus";
 const std::string RosCanConstants::RosTopics::can_battery_info = "/CAN/RX/battery_info";
 const std::string RosCanConstants::RosTopics::can_calibration_motor_command = "/CAN/TX/calibration_motor_command";
+const std::string RosCanConstants::RosTopics::mqtt_calibrate_axis = "/MQTT/CalibrateAxis";
+
+const std::string RosCanConstants::RosTopics::can_sampler_state = "/CAN/RX/sampler_state";
+const std::string RosCanConstants::RosTopics::can_sampler_cmd = "/CAN/TX/sampler_cmd";
 
 const std::string RosCanConstants::RosTopics::mqtt_rover_status = "/MQTT/RoverStatus";
-const std::string RosCanConstants::RosTopics::mqtt_sampler_control = "/MQTT/SamplerControl";
-const std::string RosCanConstants::RosTopics::mqtt_calibrate_axis = "/MQTT/CalibrateAxis";
 
 const uint8_t RosCanConstants::VescIds::ros_can_host = 0x20; /**< ID for the computer that interconnects ROS and CAN BUS. */
 
@@ -37,14 +40,14 @@ const uint8_t RosCanConstants::VescIds::manipulator_axis_5 = 0x74;  /**< ID for 
 const uint8_t RosCanConstants::VescIds::manipulator_axis_6 = 0x75;  /**< ID for the manipulator 6th axis */
 const uint8_t RosCanConstants::VescIds::manipulator_gripper = 0x76; /**< ID for the manipulator gripper */
 
-const uint8_t RosCanConstants::VescIds::sampler_platform = 0x80;       /**< ID for the sampler platform movement */
-const uint8_t RosCanConstants::VescIds::sampler_drill_mov = 0x81;      /**< ID for the sampler drill movement */
-const uint8_t RosCanConstants::VescIds::sampler_drill = 0x82;          /**< ID for the sampler drill action */
-const uint8_t RosCanConstants::VescIds::sampler_container_a = 0x83;    /**< ID for the sampler container A (position only) */
-const uint8_t RosCanConstants::VescIds::sampler_container_b = 0x84;    /**< ID for the sampler container B (position only) */
-const uint8_t RosCanConstants::VescIds::sampler_vacuum_suction = 0x85; /**< ID for the sampler vacuum main motor -1:1 duty range */
-const uint8_t RosCanConstants::VescIds::sampler_vacuum_a = 0x86;       /**< ID for the sampler vacuum motor A ON-OFF only (duty 0-1) */
-const uint8_t RosCanConstants::VescIds::sampler_vacuum_b = 0x87;       /**< ID for the sampler vacuum motor B ON-OFF only (duty 0-1) */
+const uint8_t RosCanConstants::VescIds::sampler_platform = 0x80;            /**< ID for the sampler platform movement */
+const uint8_t RosCanConstants::VescIds::sampler_drill = 0x81;               /**< ID for the sampler drill movement */
+const uint8_t RosCanConstants::VescIds::sampler_drill_rotor = 0x82;         /**< ID for the sampler drill action */
+const uint8_t RosCanConstants::VescIds::sampler_container = 0x83;           /**< ID for the sampler container*/
+const uint8_t RosCanConstants::VescIds::sampler_container_b = 0x84;         /**< ID for the sampler container B feedback */
+const uint8_t RosCanConstants::VescIds::sampler_vacuum = 0x85;              /* < ID for the sampler vacuum motor for suction */
+const uint8_t RosCanConstants::VescIds::sampler_vacuum_brush = 0x86;       /**< ID for the sampler vacuum brush motor */
+const uint8_t RosCanConstants::VescIds::sampler_clamp = 0x87;               /**< ID for the sampler vacuum clamp */
 
 const uint8_t RosCanConstants::VescIds::bms_battery_left = 0x90;   /**< ID for the left battery BMS. */
 const uint8_t RosCanConstants::VescIds::bms_battery_center = 0x91; /**< ID for the center battery BMS. */
