@@ -9,9 +9,9 @@ SamplerControl::SamplerControl(const rclcpp::NodeOptions & options) : Node("samp
 
     mRawCanPub = this->create_publisher<CanFrame>(RosCanConstants::RosTopics::can_raw_TX, qos);
 
-    mSamplerCtlSub = this->create_subscription<SamplerControlMsg>(
-            RosCanConstants::RosTopics::mqtt_sampler_control, qos,
-		    std::bind(&SamplerControl::handleSamplerCtl, this, std::placeholders::_1));
+    mSamplerCmdSub = this->create_subscription<SamplerCmdMsg>(
+            RosCanConstants::RosTopics::can_sampler_cmd, qos,
+		    std::bind(&SamplerControl::handleSamplerCmd, this, std::placeholders::_1));
 
     mRoverStatusSub = this->create_subscription<RoverStatusMsg>(
 		    RosCanConstants::RosTopics::mqtt_rover_status, qos,
@@ -26,13 +26,13 @@ SamplerControl::SamplerControl(const rclcpp::NodeOptions & options) : Node("samp
 	stopSampler();
 }
 
-void SamplerControl::handleSamplerCtl(const SamplerControlMsg::ConstSharedPtr &samplerCtlMsg)
+void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &samplerCmd)
 {
     if (isSamplerMode(mLastRoverStatus))
-        mLastSamplerCtl = samplerCtlMsg;
+        mLastSamplerCmd = samplerCmd;
     else
         RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5 * 60 * 1000, // Throttle duration (5 minutes)
-                             "When non-sampler mode is selected, incoming SamplerControl MQTT messages are discarded.");
+                             "When non-sampler mode is selected, incoming SamplerCmds messages are discarded.");
 }
 
 void SamplerControl::handleRoverStatus(const RoverStatusMsg::ConstSharedPtr &roverStatusMsg)
@@ -82,15 +82,12 @@ bool SamplerControl::isSamplerMode(const RoverStatusMsg::ConstSharedPtr &msg)
     }
 
     // DEEP_SAMPLER, SURFACE_SAMPLER, DEEP_SAMPLER_AUTONOMY, SURFACE_SAMPLER_AUTONOMY
-    return mode & (RoverStatusMsg::CONTROL_MODE_DEEP_SAMPLER |
-            RoverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER |
-            RoverStatusMsg::CONTROL_MODE_DEEP_SAMPLER_AUTONOMY |
-            RoverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER_AUTONOMY);
+    return mode & (SAMPLER_MODE_MASK);
 }
 
 void SamplerControl::stopSampler()
 {
-	SamplerControlMsg temp;
+	SamplerCmdMsg temp;
 	temp.container_degrees_a = 0;
 	temp.container_degrees_b = 0;
 	temp.drill_action = 0;
@@ -100,14 +97,14 @@ void SamplerControl::stopSampler()
 	temp.vacuum_b = 0;
 	temp.vacuum_suction = 0;
 
-    mLastSamplerCtl = std::make_shared<const SamplerControlMsg>(temp);
+    mLastSamplerCmd = std::make_shared<const SamplerCmdMsg>(temp);
 
 	mProbeDisableTimestamp = this->now();
 }
 
 void SamplerControl::handleTimerClb()
 {
-	bool is_within_grace_period = (this->now() - mProbeDisableTimestamp < rclcpp::Duration(1, 0)); // 1 sec grace
+	//bool is_within_grace_period = (this->now() - mProbeDisableTimestamp < rclcpp::Duration(1, 0)); // 1 sec grace
 
 	if (isSamplerMode(mLastRoverStatus) || is_within_grace_period)
 	{
@@ -119,39 +116,39 @@ void SamplerControl::publishSamplerData()
 {
 	VESC_CommandFrame vesc_container[8];
 
-	vesc_container[0].vescID = RosCanConstants::VescIds::sampler_platform;
-	vesc_container[0].command = VESC_COMMAND_SET_DUTY;
-	vesc_container[0].commandData = mLastSamplerCtl->platform_movement;
+	vesc_container[0].vescID = mLastSamplerCmd->actuator_id[0];
+	vesc_container[0].command = mLastSamplerCmd->command_id[0];
+	vesc_container[0].commandData = mLastSamplerCmd->set_value[0];
 
-	vesc_container[1].vescID = RosCanConstants::VescIds::sampler_drill_mov;
-	vesc_container[1].command = VESC_COMMAND_SET_DUTY;
-	vesc_container[1].commandData = mLastSamplerCtl->drill_movement;
+	vesc_container[1].vescID = mLastSamplerCmd->actuator_id[1];
+	vesc_container[1].command = mLastSamplerCmd->command_id[1];
+	vesc_container[1].commandData = mLastSamplerCmd->set_value[1];
 
-	vesc_container[2].vescID = RosCanConstants::VescIds::sampler_drill;
-	vesc_container[2].command = VESC_COMMAND_SET_RPM;
-	vesc_container[2].commandData = mLastSamplerCtl->drill_action * 30000; // rzezba ERC 26 - skalowanie [-1; 1] z APP
+	vesc_container[2].vescID = mLastSamplerCmd->actuator_id[2];
+	vesc_container[2].command = mLastSamplerCmd->command_id[2];
+	vesc_container[2].commandData = mLastSamplerCmd->set_value[2];
 
-	vesc_container[3].vescID = RosCanConstants::VescIds::sampler_container_a;
-	vesc_container[3].command = VESC_COMMAND_SET_POS;
-	vesc_container[3].commandData = mLastSamplerCtl->container_degrees_a;
+	vesc_container[3].vescID = mLastSamplerCmd->actuator_id[3];
+	vesc_container[3].command = mLastSamplerCmd->command_id[3];
+	vesc_container[3].commandData = mLastSamplerCmd->set_value[3];
 
-	vesc_container[4].vescID = RosCanConstants::VescIds::sampler_container_b;
-	vesc_container[4].command = VESC_COMMAND_SET_POS;
-	vesc_container[4].commandData = mLastSamplerCtl->container_degrees_b;
+	vesc_container[4].vescID = mLastSamplerCmd->actuator_id[4];
+	vesc_container[4].command = mLastSamplerCmd->command_id[4];
+	vesc_container[4].commandData = mLastSamplerCmd->set_value[4];
 
-	vesc_container[5].vescID = RosCanConstants::VescIds::sampler_vacuum_suction;
-	vesc_container[5].command = VESC_COMMAND_SET_RPM;
-	vesc_container[5].commandData = mLastSamplerCtl->vacuum_suction * 140000; // rzezba ERC 26 - skalowanie [-1; 1] z APP
+	vesc_container[5].vescID = mLastSamplerCmd->actuator_id[5];
+	vesc_container[5].command = mLastSamplerCmd->command_id[5];
+	vesc_container[5].commandData = mLastSamplerCmd->set_value[5];
 
-	vesc_container[6].vescID = RosCanConstants::VescIds::sampler_vacuum_a;
-	vesc_container[6].command = VESC_COMMAND_SET_DUTY;
-	vesc_container[6].commandData = mLastSamplerCtl->vacuum_a;
+	vesc_container[6].vescID = mLastSamplerCmd->actuator_id[6];
+	vesc_container[6].command = mLastSamplerCmd->command_id[6];
+	vesc_container[6].commandData = mLastSamplerCmd->set_value[6];
 
-	vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
-	vesc_container[7].command = VESC_COMMAND_SET_DUTY;
-	vesc_container[7].commandData = mLastSamplerCtl->vacuum_b;
+	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
+	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
+	// vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
 
-	publish(vesc_container, 8);
+	publish(vesc_container, 7);
 }
 
 void SamplerControl::publish(const VESC_CommandFrame *arr, int arr_size)

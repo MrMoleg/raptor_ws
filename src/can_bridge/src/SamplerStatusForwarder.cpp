@@ -8,8 +8,8 @@ SamplerStatusForwarder::SamplerStatusForwarder(const rclcpp::NodeOptions & optio
 		RosCanConstants::RosTopics::can_raw_RX, qos,
 		std::bind(&SamplerStatusForwarder::samplerStatusGrabber, this, std::placeholders::_1));
 
-    mSamplerStatusPublisher = this->create_publisher<rex_interfaces::msg::SamplerFeedback>(
-		RosCanConstants::RosTopics::can_sampler_status, qos);
+    mSamplerCanStatusPublisher = this->create_publisher<rex_interfaces::msg::SamplerCanStatus>(
+		RosCanConstants::RosTopics::can_sampler_state, qos);
 }
 
 void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::ConstSharedPtr &frame)
@@ -43,7 +43,7 @@ void SamplerStatusForwarder::statusPublisher()
 	if (!mStatus8Fresh)
 		return;
 
-	rex_interfaces::msg::SamplerFeedback status;
+	rex_interfaces::msg::SamplerCanStatus status;
 
 	status.weight_a = mStatus8.weightA;
 	status.weight_b = mStatus8.weightB;

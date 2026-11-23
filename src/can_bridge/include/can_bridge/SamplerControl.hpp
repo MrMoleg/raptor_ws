@@ -10,7 +10,7 @@
 #include "ros_constants/RosCanConstants.hpp"
 
 #include "can_msgs/msg/frame.hpp"
-#include "rex_interfaces/msg/sampler_control.hpp"
+#include "rex_interfaces/msg/sampler_can_cmd.hpp"
 #include "rex_interfaces/msg/rover_status.hpp"
 #include "rex_interfaces/msg/battery_info.hpp"
 
@@ -19,7 +19,7 @@ extern "C"
 #include <libVescCan/VESC.h>
 }
 
-using SamplerControlMsg = rex_interfaces::msg::SamplerControl;
+using SamplerCmdMsg = rex_interfaces::msg::SamplerCanCmd;
 using RoverStatusMsg = rex_interfaces::msg::RoverStatus;
 using BatteryInfoMsg = rex_interfaces::msg::BatteryInfo;
 using CanFrame = can_msgs::msg::Frame;
@@ -30,25 +30,31 @@ public:
 	SamplerControl(const rclcpp::NodeOptions & options);
 
 private:
-    void handleSamplerCtl(const SamplerControlMsg::ConstSharedPtr &samplerCtlMsg);
+    void handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &samplerCmd);
     void handleRoverStatus(const RoverStatusMsg::ConstSharedPtr &roverStatusMsg);
     void handleBatteryInfo(const BatteryInfoMsg::ConstSharedPtr &msg);
 
 	bool isSamplerMode(const RoverStatusMsg::ConstSharedPtr &msg);
-	void stopSampler();
+	void stopSampler(); 
 
     void handleTimerClb();
 	void publishSamplerData();
 	void publish(const VESC_CommandFrame *arr, int arr_size);
 
 	rclcpp::Publisher<CanFrame>::SharedPtr mRawCanPub;	   /**< ROS publisher for raw CAN messages. */
-	rclcpp::Subscription<SamplerControlMsg>::SharedPtr mSamplerCtlSub; /**< ROS subscriber for SamplerControl messages. */
-	rclcpp::Subscription<RoverStatusMsg>::SharedPtr mRoverStatusSub;   /**< ROS subscriber for SamplerControl messages. */
+	rclcpp::Subscription<SamplerCmdMsg>::SharedPtr mSamplerCmdSub; /**< ROS subscriber for SamplerControl messages. */
+	rclcpp::Subscription<RoverStatusMsg>::SharedPtr mRoverStatusSub;   
     rclcpp::Subscription<BatteryInfoMsg>::SharedPtr mBatteryInfoSub;
 
-    SamplerControlMsg::ConstSharedPtr mLastSamplerCtl;
+    SamplerCmdMsg::ConstSharedPtr mLastSamplerCmd;
     RoverStatusMsg::ConstSharedPtr mLastRoverStatus;
     BatteryInfoMsg::ConstSharedPtr mLastBatteryInfo;
+
+	constexpr SAMPLER_MODE_MASK = 
+		RoverStatusMsg::CONTROL_MODE_DEEP_SAMPLER | 
+		roverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER |
+		roverStatusMsg::CONTROL_MODE_DEEP_SAMPLER_AUTONOMY | 
+		roverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER_AUTONOMY;
 
 	rclcpp::TimerBase::SharedPtr mTimer;
 	rclcpp::Time mProbeDisableTimestamp;

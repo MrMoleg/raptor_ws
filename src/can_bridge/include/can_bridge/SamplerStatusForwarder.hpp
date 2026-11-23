@@ -9,7 +9,7 @@
 #include <can_bridge/VescInterop.hpp>
 
 #include <can_msgs/msg/frame.hpp>
-#include <rex_interfaces/msg/sampler_feedback.hpp>
+#include <rex_interfaces/msg/sampler_can_status.hpp>
 
 extern "C"
 {
@@ -31,7 +31,7 @@ private:
 	bool mStatus8Fresh = false;
 
 	rclcpp::Subscription<can_msgs::msg::Frame>::SharedPtr mSamplerStatusGrabber;
-	rclcpp::Publisher<rex_interfaces::msg::SamplerFeedback>::SharedPtr mSamplerStatusPublisher;
+	rclcpp::Publisher<rex_interfaces::msg::SamplerCanStatus>::SharedPtr mSamplerCanStatusPublisher;
 };
 
 #endif // SamplerStatusForwarder_h_
