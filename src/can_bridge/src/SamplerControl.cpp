@@ -37,17 +37,21 @@ void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &sampl
 
 void SamplerControl::handleRoverStatus(const RoverStatusMsg::ConstSharedPtr &roverStatusMsg)
 {
-    bool stop_sampler = false;
-    if (!isSamplerMode(roverStatusMsg) && isSamplerMode(mLastRoverStatus))
-        stop_sampler = true;
+    bool was_sampler_mode = isSamplerMode(mLastRoverStatus);
+    bool current_sampler_mode = isSamplerMode(roverStatusMsg);
 
-    if (isSamplerMode(roverStatusMsg) && !isSamplerMode(mLastRoverStatus))
-        stop_sampler = true;
+   
+    if (was_sampler_mode && !current_sampler_mode)
+    {
+        stopSampler();
+    }
+    
+    else if (!was_sampler_mode && current_sampler_mode)
+    {
+        sampler_in_stop = false;
+    }
 
     mLastRoverStatus = roverStatusMsg;
-
-    if (stop_sampler)
-        stopSampler();
 }
 
 void SamplerControl::handleBatteryInfo(const BatteryInfoMsg::ConstSharedPtr &msg)
@@ -86,36 +90,76 @@ bool SamplerControl::isSamplerMode(const RoverStatusMsg::ConstSharedPtr &msg)
 }
 
 void SamplerControl::stopSampler()
-{
-	SamplerCmdMsg temp;
-	temp.container_degrees_a = 0;
-	temp.container_degrees_b = 0;
-	temp.drill_action = 0;
-	temp.drill_movement = 0;
-	temp.platform_movement = 0;
-	temp.vacuum_a = 0;
-	temp.vacuum_b = 0;
-	temp.vacuum_suction = 0;
+{	
 
-    mLastSamplerCmd = std::make_shared<const SamplerCmdMsg>(temp);
 
-	mProbeDisableTimestamp = this->now();
+	VESC_CommandFrame vesc_container[8];
+	vesc_container[0].vescID = RosCanConstants::VescIds::sampler_platform;
+	vesc_container[0].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[0].commandData = 0.0;
+
+	vesc_container[1].vescID = RosCanConstants::VescIds::sampler_drill;
+	vesc_container[1].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[1].commandData = 0.0;
+
+	vesc_container[2].vescID = RosCanConstants::VescIds::sampler_drill_rotor;
+	vesc_container[2].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[2].commandData = 0.0;
+
+	vesc_container[3].vescID = RosCanConstants::VescIds::sampler_container;
+	vesc_container[3].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[3].commandData = 0.0;
+
+	vesc_container[4].vescID = RosCanConstants::VescIds::sampler_vacuum;
+	vesc_container[4].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[4].commandData = 0.0;
+
+	vesc_container[5].vescID = RosCanConstants::VescIds::sampler_vacuum_brush;
+	vesc_container[5].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[5].commandData = 0.0;
+
+	vesc_container[6].vescID = RosCanConstants::VescIds::sampler_clamp;
+	vesc_container[6].command = VESC_COMMAND_SET_DUTY;
+	vesc_container[6].commandData = 0.0;
+	
+	
+
+	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
+	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
+	// vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
+
+	publish(vesc_container, 7);
+	sampler_in_stop = true;
+	mLastSamplerCmd.reset();
+	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
+	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
+	// vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
+
+	
+
+	//mProbeDisableTimestamp = this->now();
 }
 
 void SamplerControl::handleTimerClb()
 {
 	//bool is_within_grace_period = (this->now() - mProbeDisableTimestamp < rclcpp::Duration(1, 0)); // 1 sec grace
 
-	if (isSamplerMode(mLastRoverStatus) || is_within_grace_period)
-	{
-		publishSamplerData();
-	}
+	// if (isSamplerMode(mLastRoverStatus) || is_within_grace_period)
+	// {
+		
+	// }
+
+	publishSamplerData();
 }
 
 void SamplerControl::publishSamplerData()
 {
+	
+	if (sampler_in_stop || !mLastSamplerCmd){
+		return;
+	}
+	
 	VESC_CommandFrame vesc_container[8];
-
 	vesc_container[0].vescID = mLastSamplerCmd->actuator_id[0];
 	vesc_container[0].command = mLastSamplerCmd->command_id[0];
 	vesc_container[0].commandData = mLastSamplerCmd->set_value[0];

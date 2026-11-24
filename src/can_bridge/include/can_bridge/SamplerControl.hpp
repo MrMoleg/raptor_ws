@@ -50,14 +50,16 @@ private:
     RoverStatusMsg::ConstSharedPtr mLastRoverStatus;
     BatteryInfoMsg::ConstSharedPtr mLastBatteryInfo;
 
-	constexpr SAMPLER_MODE_MASK = 
+	static constexpr uint16_t SAMPLER_MODE_MASK = 
 		RoverStatusMsg::CONTROL_MODE_DEEP_SAMPLER | 
-		roverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER |
-		roverStatusMsg::CONTROL_MODE_DEEP_SAMPLER_AUTONOMY | 
-		roverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER_AUTONOMY;
+		RoverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER |
+		RoverStatusMsg::CONTROL_MODE_DEEP_SAMPLER_AUTONOMY | 
+		RoverStatusMsg::CONTROL_MODE_SURFACE_SAMPLER_AUTONOMY;
 
 	rclcpp::TimerBase::SharedPtr mTimer;
 	rclcpp::Time mProbeDisableTimestamp;
+	VESC_CommandFrame temp_vesc_container[8];
+	bool sampler_in_stop = false;
 };
 
 #endif // SamplerControl_h_

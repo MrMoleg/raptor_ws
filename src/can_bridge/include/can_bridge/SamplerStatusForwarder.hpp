@@ -28,10 +28,30 @@ private:
 	void newStatus8(VESC_Status_8 &status8);
 
 	VESC_Status_8 mStatus8;
+	double platform_pos;
+	double platform_rpm;
+	bool platform_update = false;
+	double drill_pos;
+	double drill_rpm;
+	bool drill_update = false;
+	double drill_rot_rpm;
+	double drill_current;
+	bool drill_rot_update = false;
+	double container_pos;
+	double container_rpm;
+	bool container_update = false;
+	double vacuum_rpm;
+	bool vacuum_update = false;
+	double brush_rpm;
+	bool brush_update = false;
+	double clamp_pos;
+	bool clamp_update = false;
 	bool mStatus8Fresh = false;
 
 	rclcpp::Subscription<can_msgs::msg::Frame>::SharedPtr mSamplerStatusGrabber;
 	rclcpp::Publisher<rex_interfaces::msg::SamplerCanStatus>::SharedPtr mSamplerCanStatusPublisher;
+	rclcpp::TimerBase::SharedPtr mTimer;
+
 };
 
 #endif // SamplerStatusForwarder_h_
