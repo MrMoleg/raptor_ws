@@ -52,7 +52,7 @@ RUN submodules="src/rex_interfaces src/libVescCan"; \
     done
 
 # Build the workspace
-RUN bash -c "source /opt/ros/jazzy/setup.bash && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release --event-handlers console_start_end+ console_direct+ --executor parallel"
+RUN bash -c "source /opt/ros/jazzy/setup.bash && colcon build --symlink-install --packages-ignore mqtt_bridge --cmake-args -DCMAKE_BUILD_TYPE=Release --event-handlers console_start_end+ console_direct+ --executor parallel"
 
 # Prepare .ssh directory for public keys
 RUN rm -rf /home/${USERNAME}/.ssh

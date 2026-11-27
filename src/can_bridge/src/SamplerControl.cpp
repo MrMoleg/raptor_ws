@@ -28,12 +28,12 @@ SamplerControl::SamplerControl(const rclcpp::NodeOptions & options) : Node("samp
 
 void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &samplerCmd)
 {
-	RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
-                             "Callback from can cmd");
+	
     if (isSamplerMode(mLastRoverStatus)){
         mLastSamplerCmd = samplerCmd;
-		RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
-                             "Save last can cmd");}
+		// RCLCPP_INFO(this->get_logger(), 
+        //                      "Save last can cmd");
+        }
     else
         RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5 * 60 * 1000, // Throttle duration (5 minutes)
                              "When non-sampler mode is selected, incoming SamplerCmds messages are discarded.");

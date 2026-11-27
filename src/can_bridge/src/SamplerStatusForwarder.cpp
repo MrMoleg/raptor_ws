@@ -16,28 +16,37 @@ SamplerStatusForwarder::SamplerStatusForwarder(const rclcpp::NodeOptions & optio
 
 void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::ConstSharedPtr &frame)
 {
+	
 	auto rf = VescInterop::rosToVesc(*frame);
+	// RCLCPP_INFO(
+	// 	this->get_logger(),
+	// 	"Received CAN frame: ID=0x%X, VESC ID=0x%X",
+	// 	frame->id,
+	// 	rf.vescID
+	// );
 
 	VESC_Status_1 status1;
 	VESC_Status_7 status7;
-	if(!(rf.vescID >= 0x80 && rf.vescID <=87)){
+	if((rf.vescID < 0x80 || rf.vescID > 0x87)){
 		return;
 	}
+	RCLCPP_INFO(this->get_logger(), 
+                             "Should check each joint ID");
 
 	switch (rf.vescID)
 	{
 	case 0x80:												//RosCanConstants::VescIds::sampler_platform
 		VESC_ZeroMemory(&status1, sizeof(status1));
 		VESC_ZeroMemory(&status7, sizeof(status7));
-	 	if(VESC_convertRawToStatus1(&status1, &rf)){
+	 	if (VESC_convertRawToStatus1(&status1, &rf)) {
 			platform_rpm = status1.erpm;
 			platform_update = true;
-			break;
+			RCLCPP_INFO(this->get_logger(), "Platform Status 1 decoded: RPM=%f", platform_rpm);
 		}
-		if(VESC_convertRawToStatus7(&status7, &rf)){
+		else if (VESC_convertRawToStatus7(&status7, &rf)) {
 			platform_pos = status7.precisePos;
 			platform_update = true;
-			break;
+			RCLCPP_INFO(this->get_logger(), "Platform Status 7 decoded: position=%f", platform_pos);
 		}
 	break;
 	case 0x81:												//RosCanConstants::VescIds::sampler_drill
@@ -46,12 +55,11 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	 	if(VESC_convertRawToStatus1(&status1, &rf)){
 			drill_rpm = status1.erpm;
 			drill_update = true;
-			break;
 		}
-		if(VESC_convertRawToStatus7(&status7, &rf)){
+		else if(VESC_convertRawToStatus7(&status7, &rf)){
 			drill_pos = status7.precisePos;
 			drill_update = true;
-			break;
+			
 		}
 	break;
 	case 0x82:												//RosCanConstants::VescIds::sampler_drill_rotor
@@ -61,7 +69,6 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 			drill_rot_rpm = status1.erpm;
 			drill_current = status1.current;
 			drill_rot_update = true;
-			break;
 		}
 	break;
 		// if(VESC_convertRawToStatus7(&status7, &rf)){
@@ -75,12 +82,12 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	 	if(VESC_convertRawToStatus1(&status1, &rf)){
 			container_rpm = status1.erpm;
 			container_update = true;
-			break;
+		
 		}
-		if(VESC_convertRawToStatus7(&status7, &rf)){
+		else if(VESC_convertRawToStatus7(&status7, &rf)){
 			container_pos = status7.precisePos;
 			container_update = true;
-			break;
+			
 		}
 	break;
 	case 0x85:												//RosCanConstants::VescIds::sampler_vacuum
@@ -88,7 +95,7 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	 	if(VESC_convertRawToStatus1(&status1, &rf)){
 			vacuum_rpm = status1.erpm;
 			vacuum_update = true;
-			break;
+			
 		}
 	break;
 	case 0x86:												//RosCanConstants::VescIds::sampler_vacuum_brush
@@ -96,7 +103,7 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	 	if(VESC_convertRawToStatus1(&status1, &rf)){
 			brush_rpm = status1.erpm;
 			brush_update = true;
-			break;
+			
 		}
 	break;
 	case 0x87:												//RosCanConstants::VescIds::sampler_clamp
@@ -104,7 +111,7 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	 	if(VESC_convertRawToStatus7(&status7, &rf)){
 			clamp_pos = status7.precisePos;
 			clamp_update = true;
-			break;
+			
 		}
 	break;
 		
@@ -135,66 +142,70 @@ void SamplerStatusForwarder::newStatus8(VESC_Status_8 &status8)
 
 void SamplerStatusForwarder::statusPublisher()
 {
-	if (!mStatus8Fresh)
-		return;
+    rex_interfaces::msg::SamplerCanStatus status;
 
-	rex_interfaces::msg::SamplerCanStatus status;
+    if (platform_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_platform);
+        status.positions.push_back(platform_pos);
+        status.velocities.push_back(platform_rpm);
+        platform_update = false;
+    }
 
-	if (platform_update){
-		status.actuator_id[0] = RosCanConstants::VescIds::sampler_platform;
-		status.positions[0] = platform_pos;
-		status.velocities[0] = platform_rpm;
-		platform_update = false;
-	}
-	if (drill_update){
-		status.actuator_id[1] = RosCanConstants::VescIds::sampler_drill;
-		status.positions[1] = drill_pos;
-		status.velocities[1] = drill_rpm;
-		drill_update = false;
-	}
-	if (drill_rot_update){
-		status.actuator_id[2] = RosCanConstants::VescIds::sampler_drill_rotor;
-		status.positions[2] = 0.0;
-		status.velocities[2] = drill_rpm;
-		status.rotor_effort = drill_current;
-		drill_rot_update = false;
-	}
-	if (container_update){
-		status.actuator_id[3] = RosCanConstants::VescIds::sampler_container;
-		status.positions[3] = container_pos;
-		status.velocities[3] = container_rpm;
-		container_update= false;
-	}
-	if (vacuum_update){
-		status.actuator_id[4] = RosCanConstants::VescIds::sampler_vacuum;
-		status.positions[4] = 0.0;
-		status.velocities[4] = vacuum_rpm;
-		vacuum_update = false;
-	}
-	if (brush_update){
-		status.actuator_id[5] = RosCanConstants::VescIds::sampler_vacuum_brush;
-		status.positions[5] = 0.0;
-		status.velocities[5] = brush_rpm;
-		brush_update = false;
-	}
-	if (clamp_update){
-		status.actuator_id[6] = RosCanConstants::VescIds::sampler_clamp;
-		status.positions[6] = clamp_pos;
-		status.velocities[6] = 0.0;
-		clamp_update = false;
-	}
-	// status.weight_a = mStatus8.weightA;
-	// status.weight_b = mStatus8.weightB;
-	// status.weight_c = mStatus8.weightC;
-	// status.ph = mStatus8.ph;
-	// status.distance = mStatus8.distance;
+    if (drill_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_drill);
+        status.positions.push_back(drill_pos);
+        status.velocities.push_back(drill_rpm);
+        drill_update = false;
+    }
 
-	// status.header.stamp = this->now();
+    if (drill_rot_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_drill_rotor);
+        status.positions.push_back(0.0);
+        status.velocities.push_back(drill_rpm);
+        status.rotor_effort = drill_current;
+        drill_rot_update = false;
+    }
 
-	mSamplerCanStatusPublisher->publish(status);
+    if (container_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_container);
+        status.positions.push_back(container_pos);
+        status.velocities.push_back(container_rpm);
+        container_update = false;
+    }
 
-	if (mStatus8Fresh)
-		mStatus8Fresh = false;
+    if (vacuum_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_vacuum);
+        status.positions.push_back(0.0);
+        status.velocities.push_back(vacuum_rpm);
+        vacuum_update = false;
+    }
+
+    if (brush_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_vacuum_brush);
+        status.positions.push_back(0.0);
+        status.velocities.push_back(brush_rpm);
+        brush_update = false;
+    }
+
+    if (clamp_update)
+    {
+        status.actuator_id.push_back(RosCanConstants::VescIds::sampler_clamp);
+        status.positions.push_back(clamp_pos);
+        status.velocities.push_back(0.0);
+        clamp_update = false;
+    }
+
+    // Don't publish an empty message.
+    if (status.actuator_id.empty())
+        return;
+
+    mSamplerCanStatusPublisher->publish(status);
 }
 
 RCLCPP_COMPONENTS_REGISTER_NODE(SamplerStatusForwarder)
