@@ -18,20 +18,11 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 {
 	
 	auto rf = VescInterop::rosToVesc(*frame);
-	// RCLCPP_INFO(
-	// 	this->get_logger(),
-	// 	"Received CAN frame: ID=0x%X, VESC ID=0x%X",
-	// 	frame->id,
-	// 	rf.vescID
-	// );
-
 	VESC_Status_1 status1;
 	VESC_Status_7 status7;
 	if((rf.vescID < 0x80 || rf.vescID > 0x87)){
 		return;
 	}
-	RCLCPP_INFO(this->get_logger(), 
-                             "Should check each joint ID");
 
 	switch (rf.vescID)
 	{
@@ -41,12 +32,10 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	 	if (VESC_convertRawToStatus1(&status1, &rf)) {
 			platform_rpm = status1.erpm;
 			platform_update = true;
-			RCLCPP_INFO(this->get_logger(), "Platform Status 1 decoded: RPM=%f", platform_rpm);
 		}
 		else if (VESC_convertRawToStatus7(&status7, &rf)) {
 			platform_pos = status7.precisePos;
 			platform_update = true;
-			RCLCPP_INFO(this->get_logger(), "Platform Status 7 decoded: position=%f", platform_pos);
 		}
 	break;
 	case 0x81:												//RosCanConstants::VescIds::sampler_drill
@@ -71,11 +60,6 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 			drill_rot_update = true;
 		}
 	break;
-		// if(VESC_convertRawToStatus7(&status7, &rf)){
-		// 	drill_rot_pos = status7.precisePos;
-		// 	drill_rot_update = true;
-		// 	break;
-		// }
 	case 0x83:												//RosCanConstants::VescIds::sampler_drill_rotor
 		VESC_ZeroMemory(&status1, sizeof(status1));
 		VESC_ZeroMemory(&status7, sizeof(status7));
@@ -116,21 +100,6 @@ void SamplerStatusForwarder::samplerStatusGrabber(const can_msgs::msg::Frame::Co
 	break;
 		
 	};
-		
-
-	// if (frame->id != 0x1E83) return;
-
-	// switch (rf.command)
-	// {
-	// case VESC_COMMAND_STATUS_8:
-	// 	VESC_Status_8 status8;
-	// 	VESC_ZeroMemory(&status8, sizeof(status8));
-	// 	VESC_convertRawToStatus8(&status8, &rf);
-	// 	newStatus8(status8);
-	// 	break;
-	// default:
-	// 	return;
-	// };
 
 }
 

@@ -31,8 +31,6 @@ void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &sampl
 	
     if (isSamplerMode(mLastRoverStatus)){
         mLastSamplerCmd = samplerCmd;
-		// RCLCPP_INFO(this->get_logger(), 
-        //                      "Save last can cmd");
         }
     else
         RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5 * 60 * 1000, // Throttle duration (5 minutes)
@@ -41,8 +39,7 @@ void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &sampl
 
 void SamplerControl::handleRoverStatus(const RoverStatusMsg::ConstSharedPtr &roverStatusMsg)
 {
-	RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
-                             "Rover Status Callback");
+	
     bool was_sampler_mode = isSamplerMode(mLastRoverStatus);
     bool current_sampler_mode = isSamplerMode(roverStatusMsg);
 
@@ -70,8 +67,7 @@ bool SamplerControl::isSamplerMode(const RoverStatusMsg::ConstSharedPtr &msg)
     // Black Mushroom
     if (mLastBatteryInfo->hotswap_status & BatteryInfoMsg::DRIVE_STOP)
     {
-		RCLCPP_INFO(this->get_logger(), 
-                             "No Mushroom");
+		
         return false;
     }
 
@@ -133,34 +129,16 @@ void SamplerControl::stopSampler()
 	vesc_container[6].command = VESC_COMMAND_SET_DUTY;
 	vesc_container[6].commandData = 0.0;
 	
-	
-
-	// // vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
-	// // vesc_container[7].command = VESC_COMMAND_SET_DUTY;
-	// // vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
 
 	publish(vesc_container, 7);
-	// sampler_in_stop = true;
 	mLastSamplerCmd.reset();
-	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
-	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
-	// vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
 
 	
-
-	//mProbeDisableTimestamp = this->now();
 }
 
 void SamplerControl::handleTimerClb()
 {
-	//bool is_within_grace_period = (this->now() - mProbeDisableTimestamp < rclcpp::Duration(1, 0)); // 1 sec grace
-
-	// if (isSamplerMode(mLastRoverStatus) || is_within_grace_period)
-	// {
-		
-	// }
 	
-
 	publishSamplerData();
 }
 
@@ -173,8 +151,6 @@ void SamplerControl::publishSamplerData()
 		
         return;
 	}
-	// RCLCPP_INFO(this->get_logger(), 
-    //                          "Should Publish Data");
     
 	std::array<CanFrame, 7> sendQueue;
 
