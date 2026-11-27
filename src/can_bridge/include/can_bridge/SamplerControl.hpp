@@ -41,6 +41,8 @@ private:
 	void publishSamplerData();
 	void publish(const VESC_CommandFrame *arr, int arr_size);
 
+	CanFrame encodeSampler(const VESC_CommandFrame& command);
+
 	rclcpp::Publisher<CanFrame>::SharedPtr mRawCanPub;	   /**< ROS publisher for raw CAN messages. */
 	rclcpp::Subscription<SamplerCmdMsg>::SharedPtr mSamplerCmdSub; /**< ROS subscriber for SamplerControl messages. */
 	rclcpp::Subscription<RoverStatusMsg>::SharedPtr mRoverStatusSub;   

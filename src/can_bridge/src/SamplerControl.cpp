@@ -21,15 +21,19 @@ SamplerControl::SamplerControl(const rclcpp::NodeOptions & options) : Node("samp
             RosCanConstants::RosTopics::can_battery_info, qos,
             std::bind(&SamplerControl::handleBatteryInfo, this, std::placeholders::_1));
 
-    mTimer = this->create_timer(std::chrono::milliseconds(50), std::bind(&SamplerControl::handleTimerClb, this));
+    mTimer = this->create_timer(std::chrono::milliseconds(100), std::bind(&SamplerControl::handleTimerClb, this));
 
 	stopSampler();
 }
 
 void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &samplerCmd)
 {
-    if (isSamplerMode(mLastRoverStatus))
+	RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
+                             "Callback from can cmd");
+    if (isSamplerMode(mLastRoverStatus)){
         mLastSamplerCmd = samplerCmd;
+		RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
+                             "Save last can cmd");}
     else
         RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5 * 60 * 1000, // Throttle duration (5 minutes)
                              "When non-sampler mode is selected, incoming SamplerCmds messages are discarded.");
@@ -37,6 +41,8 @@ void SamplerControl::handleSamplerCmd(const SamplerCmdMsg::ConstSharedPtr &sampl
 
 void SamplerControl::handleRoverStatus(const RoverStatusMsg::ConstSharedPtr &roverStatusMsg)
 {
+	RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
+                             "Rover Status Callback");
     bool was_sampler_mode = isSamplerMode(mLastRoverStatus);
     bool current_sampler_mode = isSamplerMode(roverStatusMsg);
 
@@ -64,6 +70,8 @@ bool SamplerControl::isSamplerMode(const RoverStatusMsg::ConstSharedPtr &msg)
     // Black Mushroom
     if (mLastBatteryInfo->hotswap_status & BatteryInfoMsg::DRIVE_STOP)
     {
+		RCLCPP_INFO(this->get_logger(), 
+                             "No Mushroom");
         return false;
     }
 
@@ -92,7 +100,10 @@ bool SamplerControl::isSamplerMode(const RoverStatusMsg::ConstSharedPtr &msg)
 void SamplerControl::stopSampler()
 {	
 
+	
 
+	RCLCPP_INFO(this->get_logger(), // Throttle duration (5 minutes)
+                             "STOP sampler");
 	VESC_CommandFrame vesc_container[8];
 	vesc_container[0].vescID = RosCanConstants::VescIds::sampler_platform;
 	vesc_container[0].command = VESC_COMMAND_SET_DUTY;
@@ -124,12 +135,12 @@ void SamplerControl::stopSampler()
 	
 	
 
-	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
-	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
-	// vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
+	// // vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
+	// // vesc_container[7].command = VESC_COMMAND_SET_DUTY;
+	// // vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
 
 	publish(vesc_container, 7);
-	sampler_in_stop = true;
+	// sampler_in_stop = true;
 	mLastSamplerCmd.reset();
 	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
 	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
@@ -148,6 +159,7 @@ void SamplerControl::handleTimerClb()
 	// {
 		
 	// }
+	
 
 	publishSamplerData();
 }
@@ -155,44 +167,43 @@ void SamplerControl::handleTimerClb()
 void SamplerControl::publishSamplerData()
 {
 	
-	if (sampler_in_stop || !mLastSamplerCmd){
-		return;
-	}
 	
-	VESC_CommandFrame vesc_container[8];
-	vesc_container[0].vescID = mLastSamplerCmd->actuator_id[0];
-	vesc_container[0].command = mLastSamplerCmd->command_id[0];
-	vesc_container[0].commandData = mLastSamplerCmd->set_value[0];
 
-	vesc_container[1].vescID = mLastSamplerCmd->actuator_id[1];
-	vesc_container[1].command = mLastSamplerCmd->command_id[1];
-	vesc_container[1].commandData = mLastSamplerCmd->set_value[1];
+    if (sampler_in_stop || !mLastSamplerCmd){
+		
+        return;
+	}
+	// RCLCPP_INFO(this->get_logger(), 
+    //                          "Should Publish Data");
+    
+	std::array<CanFrame, 7> sendQueue;
 
-	vesc_container[2].vescID = mLastSamplerCmd->actuator_id[2];
-	vesc_container[2].command = mLastSamplerCmd->command_id[2];
-	vesc_container[2].commandData = mLastSamplerCmd->set_value[2];
+    for (size_t i = 0; i < sendQueue.size(); ++i)
+    {
+        VESC_CommandFrame command{};
+        
+        command.vescID = mLastSamplerCmd->actuator_id[i];
+        command.command = (int)mLastSamplerCmd->command_id[i];
+        command.commandData = (float)mLastSamplerCmd->set_value[i];
 
-	vesc_container[3].vescID = mLastSamplerCmd->actuator_id[3];
-	vesc_container[3].command = mLastSamplerCmd->command_id[3];
-	vesc_container[3].commandData = mLastSamplerCmd->set_value[3];
+        sendQueue[i] = encodeSampler(command);
+    }
 
-	vesc_container[4].vescID = mLastSamplerCmd->actuator_id[4];
-	vesc_container[4].command = mLastSamplerCmd->command_id[4];
-	vesc_container[4].commandData = mLastSamplerCmd->set_value[4];
+    for (const auto& frame : sendQueue)
+    {
+        mRawCanPub->publish(frame);
+    }
+	
+	
+}
 
-	vesc_container[5].vescID = mLastSamplerCmd->actuator_id[5];
-	vesc_container[5].command = mLastSamplerCmd->command_id[5];
-	vesc_container[5].commandData = mLastSamplerCmd->set_value[5];
+CanFrame SamplerControl::encodeSampler(
+    const VESC_CommandFrame& command)
+{
+    VESC_RawFrame raw_frame{};
+    VESC_convertCmdToRaw(&raw_frame, &command);
 
-	vesc_container[6].vescID = mLastSamplerCmd->actuator_id[6];
-	vesc_container[6].command = mLastSamplerCmd->command_id[6];
-	vesc_container[6].commandData = mLastSamplerCmd->set_value[6];
-
-	// vesc_container[7].vescID = RosCanConstants::VescIds::sampler_vacuum_b;
-	// vesc_container[7].command = VESC_COMMAND_SET_DUTY;
-	// vesc_container[7].commandData = mLastSamplerCmd->vacuum_b;
-
-	publish(vesc_container, 7);
+    return VescInterop::vescToRos(raw_frame);
 }
 
 void SamplerControl::publish(const VESC_CommandFrame *arr, int arr_size)
